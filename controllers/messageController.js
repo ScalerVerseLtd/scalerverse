@@ -1,28 +1,41 @@
-// Import the Message model
 const Message = require('../models/Message');
+const nodemailer = require('nodemailer'); // Import nodemailer
 
-// Logic to receive and save a new message from a client
 const sendMessage = async (req, res) => {
     try {
-        // Extract data from the request body
         const { name, email, projectDetails } = req.body;
         
-        // Create a new message instance
-        const newMessage = new Message({
-            name,
-            email,
-            projectDetails
-        });
-
-        // Save the message to the database
+        // 1. Save to MongoDB Database (Ager kaj tai)
+        const newMessage = new Message({ name, email, projectDetails });
         const savedMessage = await newMessage.save();
         
-        // Send a success response back to the frontend
+        // 2. Setup Email Transporter (Notun Kaj)
+        const transporter = nodemailer.createTransport({
+            service: 'gmail',
+            auth: {
+                user: process.env.EMAIL_USER,
+                pass: process.env.EMAIL_PASS
+            }
+        });
+
+        // 3. Define the Email Content
+        const mailOptions = {
+            from: process.env.EMAIL_USER, // Ke pathacche (tomar server)
+            to: process.env.EMAIL_USER,   // Kar kache jabe (tomar kachei asbe notification)
+            subject: `🔥 New Client Lead from ScalerVerse: ${name}`,
+            text: `You have received a new message from your website!\n\nClient Name: ${name}\nClient Email: ${email}\n\nProject Requirements:\n${projectDetails}\n\nLog in to MongoDB Atlas to view all records.`
+        };
+
+        // 4. Send the Email
+        await transporter.sendMail(mailOptions);
+        
+        // Send success response to frontend
         res.status(201).json({ 
             success: true, 
             message: "Your message has been sent successfully. We will contact you soon!" 
         });
     } catch (error) {
+        console.error("Error saving message or sending email:", error);
         res.status(500).json({ 
             success: false, 
             message: "Failed to send message. Please try again later.", 
@@ -31,20 +44,13 @@ const sendMessage = async (req, res) => {
     }
 };
 
-// Logic to get all messages (for your future admin dashboard)
 const getMessages = async (req, res) => {
     try {
-        // Fetch all messages sorted by newest first
         const messages = await Message.find().sort({ createdAt: -1 });
         res.status(200).json(messages);
     } catch (error) {
-        res.status(500).json({ 
-            success: false, 
-            message: "Could not fetch messages", 
-            error: error.message 
-        });
+        res.status(500).json({ success: false, message: "Could not fetch messages", error: error.message });
     }
 };
 
-// Export the functions
 module.exports = { sendMessage, getMessages };
